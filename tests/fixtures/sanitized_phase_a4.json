@@ -1,0 +1,128 @@
+{
+  "crossref_official_page": {
+    "status": "ok",
+    "message": {
+      "next-cursor": "cursor-page-2",
+      "items": [
+        {
+          "DOI": "10.5555/syn.sample.2009",
+          "title": ["The Bronze Soldier: Identity Threat and Maintenance in Estonia"],
+          "author": [{"given": "Martin", "family": "Sample"}],
+          "published-print": {"date-parts": [[2009]]},
+          "published-online": {"date-parts": [[2009]]},
+          "container-title": ["Journal of Baltic Studies"],
+          "publisher": "Informa UK Limited",
+          "volume": "40",
+          "issue": "1",
+          "page": "139-158",
+          "article-number": "ARTN-40-1",
+          "type": "journal-article",
+          "URL": "https://dx.doi.org/10.5555/syn.sample.2009",
+          "license": [{"URL": "https://creativecommons.org/licenses/by/4.0/"}],
+          "relation": {"is-reply-to": []},
+          "update-to": [{"type": "correction", "doi": "10.5555/corr-example"}],
+          "is-referenced-by-count": 85,
+          "references-count": 42
+        },
+        {
+          "not_an_item": true
+        }
+      ]
+    }
+  },
+  "openalex_official_page": {
+    "meta": {"count": 1, "next_cursor": "oa-cursor-2"},
+    "results": [
+      {
+        "id": "https://openalex.org/W1234567890",
+        "doi": "https://doi.org/10.9999/baltic.2025",
+        "title": "Crisis Policy Reform in Latvia and Estonia: õäöü āčēģī",
+        "publication_year": 2025,
+        "type": "article",
+        "authorships": [
+          {
+            "author": {"display_name": "Elena Sample"},
+            "institutions": [{"display_name": "University of Tartu"}]
+          }
+        ],
+        "primary_location": {
+          "version": "publishedVersion",
+          "license": "cc-by",
+          "source": {
+            "display_name": "Baltic Security Review",
+            "host_organization_name": "Baltic Academic Press"
+          }
+        },
+        "biblio": {"volume": "14", "issue": "2", "first_page": "101", "last_page": "129"},
+        "abstract_inverted_index": {
+          "External": [0],
+          "crises": [1],
+          "shape": [2],
+          "language": [3],
+          "reforms": [4],
+          "in": [5],
+          "Latvia": [6],
+          "and": [7],
+          "Estonia.": [8]
+        },
+        "open_access": {"is_oa": true, "oa_status": "gold", "oa_url": "https://repo.example.edu/pdf/2025.pdf"},
+        "cited_by_count": 12,
+        "referenced_works": ["https://openalex.org/W1", "https://openalex.org/W2"],
+        "is_retracted": true
+      }
+    ]
+  },
+  "openaire_official_page": {
+    "header": {"nextCursor": "openaire-next-1"},
+    "results": [
+      {
+        "mainTitle": "Latvijas un Igaunijas valodas politika pēc 2022. gada",
+        "authors": [{"fullName": "Jānis Bērziņš"}],
+        "publicationDate": "2024-06-01",
+        "publisher": "Latvian University Repository",
+        "container": {"name": "Acta Baltica", "vol": "9", "iss": "1", "sp": "11", "ep": "34"},
+        "type": "PhD Thesis",
+        "pids": [
+          {"scheme": "handle", "value": "10062/53242"},
+          {"scheme": "urn", "value": "urn:nbn:lv-repo-2024-99"}
+        ],
+        "descriptions": ["Latvian and Estonian minority education transformations."],
+        "instances": [
+          {
+            "accessRight": {"code": "OPEN"},
+            "license": "CC-BY-4.0",
+            "urls": ["https://hdl.handle.net/10062/53242"]
+          }
+        ],
+        "rels": [{"relType": "isSupplementTo"}]
+      }
+    ]
+  },
+  "doaj_official_page": {
+    "page": 1,
+    "next": "https://doaj.org/api/v4/articles/search/baltic?page=2",
+    "results": [
+      {
+        "id": "doaj-art-1",
+        "bibjson": {
+          "title": "Media Regulation and Minority Security: Кириллица & Polski",
+          "author": [{"name": "Anna Kowalska"}],
+          "year": "2023",
+          "identifier": [{"type": "doi", "id": "10.1234/doaj-baltic-2023"}],
+          "abstract": "DOAJ open-access abstract comparing Lithuanian and Latvian media rules.",
+          "keywords": ["crisis policy reform", "media regulation", "Baltics"],
+          "journal": {
+            "title": "Central European Media Studies",
+            "publisher": "Open Baltic Publishing",
+            "volume": "7",
+            "number": "4",
+            "start_page": "55",
+            "end_page": "79",
+            "license": [{"url": "https://creativecommons.org/licenses/by-sa/4.0/"}]
+          },
+          "link": [{"type": "fulltext", "url": "https://doaj.example.org/fulltext/7-4-55.pdf"}]
+        }
+      }
+    ]
+  }
+}

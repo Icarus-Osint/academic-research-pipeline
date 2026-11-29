@@ -1,0 +1,110 @@
+{
+  "historical_v1_rows": [
+    {
+      "Title": "Language Reforms in Estonia and Latvia: õäöü āčēģī ąčęėį Кириллица ğüşöçıİ",
+      "Authors": "Synthetic Author, Elena; Sample, Māris",
+      "Publication_Year": "2024",
+      "Journal_or_Publisher": "Baltic Policy Quarterly (Vol. 12, No. 3, pp. 45–68)",
+      "Country_or_Institution": "Estonia / Latvia",
+      "Publication_Type": "Journal Article",
+      "DOI_or_Identifier": "10.9999/test.2019-999; ISBN 978-0-306-40615-7",
+      "Original_URL": "https://journal.example.org/article/10.9999/test.2019-999",
+      "Abstract_or_Description": "Synthetic analytical summary mentioning Estonian and Latvian language reform.",
+      "Research_Method": "Comparative Qualitative Case Study",
+      "Geographic_Focus": "Estonia, Latvia",
+      "Research_Theme": "Language Policy; Crisis Policy Reform",
+      "Theoretical_Framework": "Securitization Theory",
+      "Thesis_Relevance": "High — Direct comparative case study",
+      "Relevance_Rating": "A",
+      "Publication_Language": "Latvian / English (Bilingual Abstract)",
+      "Full_Text_Access": "Open Access - Full Text",
+      "Verification_Status": "Verified",
+      "Reliability_Notes": "Synthetic test fixture"
+    },
+    {
+      "Title": "Case Studies Review. By Scholar Alpha and Scholar Beta. (University Press, 2005.)",
+      "Authors": "Reviewer, Test; Test, Reviewer",
+      "Publication_Year": "n.d. (Catalogue Archive)",
+      "Journal_or_Publisher": "Methodological Review Journal",
+      "Country_or_Institution": "Lithuania",
+      "Publication_Type": "Journal Article",
+      "DOI_or_Identifier": "10.5555/2018-review",
+      "Original_URL": "https://review.example.org/2018-review",
+      "Abstract_or_Description": "=CMD|' /C calc'!A0 Synthetic formula test description without saved abstract.",
+      "Research_Method": "Process Tracing",
+      "Geographic_Focus": "Lithuania",
+      "Research_Theme": "Methodology",
+      "Theoretical_Framework": "Historical Institutionalism",
+      "Thesis_Relevance": "Medium",
+      "Relevance_Rating": "B",
+      "Publication_Language": "Polish / English (PL Abstract, EN Full Text)",
+      "Full_Text_Access": "Metadata Only",
+      "Verification_Status": "Partially verified",
+      "Reliability_Notes": "Synthetic book review fixture"
+    },
+    {
+      "Title": "Secondary Encyclopedia Entry on Comparative Methods",
+      "Authors": "Compiler, Hans",
+      "Publication_Year": "2012 (DOI: 2015)",
+      "Journal_or_Publisher": "Handbook of Comparative Politics",
+      "Country_or_Institution": "Germany",
+      "Publication_Type": "Book Chapter",
+      "DOI_or_Identifier": "hdl:10062/99999",
+      "Original_URL": "https://hdl.handle.net/10062/99999",
+      "Abstract_or_Description": "+2+3@SUM(A1) Synthetic chapter description requiring manual review.",
+      "Research_Method": "Comparative",
+      "Geographic_Focus": "Baltic States",
+      "Research_Theme": "Comparative Methodology",
+      "Theoretical_Framework": "Not Applicable",
+      "Thesis_Relevance": "B",
+      "Relevance_Rating": "B",
+      "Publication_Language": "German",
+      "Full_Text_Access": "Abstract Only / Paywalled",
+      "Verification_Status": "Verified",
+      "Reliability_Notes": "Encyclopedia entry fixture"
+    }
+  ],
+  "register_entries": [
+    {
+      "Record_ID": "ACAD_001",
+      "Original_Title": "Language Reforms in Estonia and Latvia: õäöü āčēģī ąčęėį Кириллица ğüşöçıİ",
+      "Authors": "Synthetic Author, Elena; Sample, Māris",
+      "Proposed_Evidence_Depth": "abstract_inspected",
+      "Evidence_Location": "synthetic_logs/crossref_sample.json"
+    },
+    {
+      "Record_ID": "ACAD_002",
+      "Original_Title": "Case Studies Review. By Scholar Alpha and Scholar Beta. (University Press, 2005.)",
+      "Authors": "Reviewer, Test; Test, Reviewer",
+      "Proposed_Evidence_Depth": "metadata_only",
+      "Evidence_Location": "No abstract or excerpt in saved API/browser logs"
+    },
+    {
+      "Record_ID": "ACAD_003",
+      "Original_Title": "COMPLETELY DIFFERENT MISMATCHED TITLE",
+      "Authors": "Other Author",
+      "Proposed_Evidence_Depth": "partial_text_inspected",
+      "Evidence_Location": "synthetic_logs/mismatch.md"
+    }
+  ],
+  "crossref_samples": [
+    {
+      "api": "crossref",
+      "title": "Language Reforms in Estonia and Latvia: õäöü āčēģī ąčęėį Кириллица ğüşöçıİ",
+      "authors": ["Elena Synthetic Author"],
+      "year": 2024,
+      "journal_or_publisher": "Baltic Policy Quarterly",
+      "publisher": "Academic Baltic Press",
+      "doi": "10.9999/test.2019-999",
+      "url": "https://journal.example.org/article/10.9999/test.2019-999",
+      "update_to": [{"type": "correction", "doi": "10.9999/test.2025-corr"}]
+    },
+    {
+      "api": "crossref",
+      "title": "Unretracted Flag Example",
+      "doi": "10.5555/2018-review",
+      "year": 2018,
+      "update_to": false
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "SYNTH_001",
+    "bibliographic_status": "Partially verified",
+    "access_status": "Metadata Only",
+    "has_abstract_evidence": false,
+    "has_partial_text_evidence": false,
+    "has_documented_full_text_reading": false,
+    "summary_present": true,
+    "evidence_record_missing": false
+  },
+  {
+    "id": "SYNTH_002",
+    "bibliographic_status": "Verified",
+    "access_status": "Open Access - Full Text",
+    "has_abstract_evidence": true,
+    "has_partial_text_evidence": false,
+    "has_documented_full_text_reading": false,
+    "summary_present": true,
+    "evidence_record_missing": false
+  },
+  {
+    "id": "SYNTH_003",
+    "bibliographic_status": "Verified",
+    "access_status": "Open Access - Full Text",
+    "has_abstract_evidence": true,
+    "has_partial_text_evidence": true,
+    "has_documented_full_text_reading": false,
+    "summary_present": true,
+    "evidence_record_missing": false
+  },
+  {
+    "id": "SYNTH_004",
+    "bibliographic_status": "Partially verified",
+    "access_status": "Metadata Only",
+    "has_abstract_evidence": false,
+    "has_partial_text_evidence": false,
+    "has_documented_full_text_reading": false,
+    "summary_present": false,
+    "evidence_record_missing": true
+  }
+]

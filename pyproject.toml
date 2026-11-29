@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "academic-research-pipeline"
+version = "0.10.0"
+description = "Offline-first, evidence-aware toolkit for comparative academic literature curation, bibliographic verification, Zotero reconciliation, and reading workflow management."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "openpyxl==3.1.5",
+    "et-xmlfile==2.0.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["academic_pipeline*", "live_acceptance*"]

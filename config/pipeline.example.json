@@ -1,0 +1,129 @@
+{
+  "config_version": "a4-1.0",
+  "research": {
+    "thesis_topic": "Comparative Crisis Impact and Domestic Policy Reform",
+    "methodology": "qualitative_comparative_argument_driven",
+    "focus_countries": [
+      "Country Alpha",
+      "Country Beta"
+    ],
+    "regional_comparison_countries": [
+      "Country Gamma"
+    ],
+    "external_context_countries": [
+      "External Actor"
+    ],
+    "themes": [
+      "crisis_driven_policy_reform",
+      "language_and_education_policies",
+      "citizenship_and_minority_policies",
+      "media_regulations",
+      "national_security_and_identity_politics",
+      "external_crises_and_domestic_political_decisions",
+      "international_institutions_and_legal_frameworks"
+    ],
+    "languages": [
+      "en",
+      "et",
+      "lv",
+      "lt",
+      "ru",
+      "pl",
+      "de"
+    ]
+  },
+  "paths": {
+    "runtime_data_dir": "runtime_data",
+    "checkpoints_dir": "runtime_data/checkpoints",
+    "exports_dir": "runtime_data/exports",
+    "logs_dir": "runtime_data/logs",
+    "readonly_baseline_env": "ACADEMIC_READONLY_BASELINE_DIR"
+  },
+  "endpoints": {
+    "crossref": {
+      "base_url": "https://api.crossref.org",
+      "enabled": false,
+      "requires_contact_email": true,
+      "requests_per_second": 3.0,
+      "max_response_bytes": 5242880,
+      "adapter_status": "implemented_offline_phase_a4",
+      "in_historical_baseline": true
+    },
+    "openalex": {
+      "base_url": "https://api.openalex.org",
+      "enabled": false,
+      "requires_contact_email": true,
+      "requests_per_second": 2.0,
+      "max_response_bytes": 5242880,
+      "adapter_status": "implemented_offline_phase_a4",
+      "in_historical_baseline": true
+    },
+    "openaire": {
+      "base_url": "https://api.openaire.eu/graph",
+      "enabled": false,
+      "requires_contact_email": false,
+      "requests_per_second": 1.0,
+      "max_response_bytes": 5242880,
+      "adapter_status": "implemented_offline_phase_a4",
+      "in_historical_baseline": true
+    },
+    "doaj": {
+      "base_url": "https://doaj.org/api/v4",
+      "enabled": false,
+      "requires_contact_email": false,
+      "requests_per_second": 1.0,
+      "max_response_bytes": 5242880,
+      "adapter_status": "implemented_offline_phase_a4",
+      "in_historical_baseline": true
+    },
+    "unpaywall": {
+      "base_url": "https://api.unpaywall.org/v2",
+      "enabled": false,
+      "requires_contact_email": true,
+      "requests_per_second": 1.0,
+      "max_response_bytes": 2097152,
+      "adapter_status": "evaluated_complementary_unimplemented",
+      "in_historical_baseline": false
+    },
+    "base": {
+      "base_url": "https://api.base-search.net/cgi-bin/BaseHttpSearchInterface.fcgi",
+      "enabled": false,
+      "requires_contact_email": false,
+      "requests_per_second": 1.0,
+      "max_response_bytes": 2097152,
+      "adapter_status": "planned_unimplemented",
+      "in_historical_baseline": true
+    }
+  },
+  "request_policy": {
+    "allow_live_network": false,
+    "timeout_seconds": 10.0,
+    "max_response_bytes": 5242880,
+    "max_retries": 2,
+    "base_backoff_seconds": 1.0,
+    "max_retry_after_seconds": 30.0,
+    "user_agent_prefix": "AcademicResearchPipeline/0.4"
+  },
+  "schema": {
+    "active_version": "v2.0",
+    "historical_csv_columns": 19,
+    "next_planned_version": "v2.0-active-phase-a4",
+    "evidence_depth_levels": [
+      "metadata_only",
+      "abstract_inspected",
+      "partial_text_inspected",
+      "full_text_inspected",
+      "evidence_unknown"
+    ],
+    "claim_provenance_levels": [
+      "source_supported",
+      "partially_supported",
+      "ai_unverified",
+      "provenance_unknown"
+    ]
+  },
+  "private_runtime": {
+    "contact_email_env": "ACADEMIC_CONTACT_EMAIL",
+    "llm_provider": null
+  }
+}

@@ -1,0 +1,45 @@
+# Strict default-deny policy: ignore everything unless explicitly allowlisted
+*
+
+# Allowlisted minimal code, config templates, docs, and sanitized test fixtures
+!.gitignore
+!README.md
+!.env.example
+!pyproject.toml
+!requirements-core.txt
+!academic_pipeline/
+!academic_pipeline/*.py
+!academic_pipeline/providers/
+!academic_pipeline/providers/*.py
+!academic_pipeline/**/*.py
+!live_acceptance/
+!live_acceptance/*.py
+!config/
+!config/README.md
+!config/*.example.json
+!docs/
+!docs/*.md
+!tests/
+!tests/*.py
+!tests/**/*.py
+!tests/fixtures/
+!tests/fixtures/*.json
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
+
+# Defense-in-depth re-ignores (never track private thesis data, credentials, logs, or backups)
+**/.env
+**/*.env
+!.env.example
+**/__pycache__/
+**/*.py[cod]
+**/*.log
+**/*.csv
+**/*.pdf
+**/*.zip
+.venv/
+venv/
+runtime_data/
+data/
+backups/

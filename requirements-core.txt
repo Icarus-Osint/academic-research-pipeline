@@ -1,0 +1,6 @@
+# Pinned core dependencies for Academic Research Pipeline (installed ONLY in isolated .venv)
+# Phase A1-A5 modules rely solely on Python standard library.
+# Phase A6 approved Excel research workbook generation dependencies:
+openpyxl==3.1.5
+et-xmlfile==2.0.0
+# Zero dependency on google-genai, google-auth, mistralai, or Baltic Intelligence Monitor.

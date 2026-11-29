@@ -1,0 +1,16 @@
+{
+  "profile_version": "a10-example-1.0",
+  "research_topic": "Comparative Crisis Impact and Domestic Policy Reform",
+  "active_reading_doi": "10.5555/example.core.2025.001",
+  "priority_anchor_dois": [
+    "10.5555/example.theory.1978.002",
+    "10.5555/example.case.2023.003",
+    "10.5555/example.minority.2026.004",
+    "10.5555/example.comp.2025.005"
+  ],
+  "named_check_works": [
+    ["10.5555/example.theory.1978.002", "Sample Theorist (1978) — Foundational Framework"],
+    ["10.5555/example.case.2023.003", "Sample Case Author (2023) — Empirical Case Study"]
+  ],
+  "notes": "Synthetic example profile only. Keep project-specific DOIs and personal Zotero paths outside tracked files in Git-ignored runtime_data/."
+}
