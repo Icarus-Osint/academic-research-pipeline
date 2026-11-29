@@ -186,8 +186,20 @@ class PhaseA2InfrastructureTests(unittest.TestCase):
             safe_utf8 = pm.resolve_output_path("çıktı_latvija_õigus.json", output_root=runtime_dir)
             self.assertEqual(safe_utf8.name, "çıktı_latvija_õigus.json")
 
-            # Windows NTFS junction redirection check
+            # Windows NTFS junction redirection and 8.3 short-path normalization check
             if os.name == "nt":
+                import ctypes
+
+                sbuf = ctypes.create_unicode_buffer(32768)
+                if ctypes.windll.kernel32.GetShortPathNameW(str(runtime_dir), sbuf, len(sbuf)):
+                    short_rt = Path(sbuf.value)
+                    resolved_short = pm.resolve_output_path("short_name_ok.json", output_root=short_rt)
+                    self.assertEqual(resolved_short.name, "short_name_ok.json")
+                if ctypes.windll.kernel32.GetShortPathNameW(str(readonly_dir), sbuf, len(sbuf)):
+                    short_ro = Path(sbuf.value)
+                    with self.assertRaises(ReadOnlyViolationError):
+                        pm.resolve_output_path(short_ro / "overwrite.csv")
+
                 junction = runtime_dir / "escape_junction"
                 proc = subprocess.run(
                     ["cmd", "/c", "mklink", "/J", str(junction), str(readonly_dir)],

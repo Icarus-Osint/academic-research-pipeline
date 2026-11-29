@@ -2,10 +2,34 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
 import stat
 from pathlib import Path
 from typing import Iterable
+
+
+def _abspath_long(path: str | Path) -> Path:
+    """Return an absolute Path with Windows 8.3 short names expanded without following symlinks/junctions."""
+    abs_p = Path(os.path.abspath(path))
+    if os.name != "nt":
+        return abs_p
+    cur = abs_p
+    tail: list[str] = []
+    while not cur.exists() and cur != cur.parent:
+        tail.append(cur.name)
+        cur = cur.parent
+    try:
+        buf_len = ctypes.windll.kernel32.GetLongPathNameW(str(cur), None, 0)
+        if buf_len > 0:
+            buf = ctypes.create_unicode_buffer(buf_len + 1)
+            if ctypes.windll.kernel32.GetLongPathNameW(str(cur), buf, len(buf)):
+                cur = Path(buf.value)
+    except OSError:
+        pass
+    for part in reversed(tail):
+        cur = cur / part
+    return cur
 
 
 class PathSecurityError(ValueError):
@@ -66,8 +90,8 @@ def _validate_candidate_syntax(raw_path: str | Path) -> Path:
 
 def assert_no_reparse_in_ancestry(target: Path, stop_at: Path) -> None:
     """Verify no existing path component between stop_at and target is a symlink or junction."""
-    abs_stop = Path(os.path.abspath(stop_at))
-    abs_target = Path(os.path.abspath(target))
+    abs_stop = _abspath_long(stop_at)
+    abs_target = _abspath_long(target)
     if not _is_within(abs_target, abs_stop):
         raise PathSecurityError(f"Path {abs_target} is outside permitted boundary {abs_stop}")
 
@@ -92,7 +116,7 @@ class SafePathManager:
     ) -> None:
         write_list: list[Path] = []
         for root in allowed_write_roots:
-            abs_root = Path(os.path.abspath(root))
+            abs_root = _abspath_long(root)
             if is_symlink_or_junction(abs_root):
                 raise PathSecurityError(f"Write root cannot be a symlink or junction: {abs_root}")
             write_list.append(Path(os.path.realpath(abs_root)))
@@ -101,7 +125,7 @@ class SafePathManager:
 
         ro_list: list[Path] = []
         for ro in readonly_roots:
-            ro_list.append(Path(os.path.realpath(os.path.abspath(ro))))
+            ro_list.append(Path(os.path.realpath(_abspath_long(ro))))
 
         for w_root in write_list:
             for ro_root in ro_list:
@@ -117,10 +141,10 @@ class SafePathManager:
         """Resolve an existing read-only input path without permitting traversal escapes."""
         candidate = _validate_candidate_syntax(path)
         if base_root is not None:
-            abs_base = Path(os.path.abspath(base_root))
+            abs_base = _abspath_long(base_root)
             if is_symlink_or_junction(abs_base):
                 raise PathSecurityError(f"Base root cannot be a symlink or junction: {abs_base}")
-            joined = Path(os.path.abspath(candidate if candidate.is_absolute() else abs_base / candidate))
+            joined = _abspath_long(candidate if candidate.is_absolute() else abs_base / candidate)
             assert_no_reparse_in_ancestry(joined, abs_base)
             resolved = Path(os.path.realpath(joined))
             real_base = Path(os.path.realpath(abs_base))
@@ -129,7 +153,7 @@ class SafePathManager:
         else:
             if not candidate.is_absolute():
                 raise PathSecurityError("Relative read-only input requires base_root")
-            abs_target = Path(os.path.abspath(candidate))
+            abs_target = _abspath_long(candidate)
             if is_symlink_or_junction(abs_target):
                 raise PathSecurityError(f"Read-only target cannot be a symlink or junction: {abs_target}")
             resolved = Path(os.path.realpath(abs_target))
@@ -157,19 +181,19 @@ class SafePathManager:
         raw = _validate_candidate_syntax(candidate)
 
         if output_root is not None:
-            abs_out_root = Path(os.path.abspath(output_root))
+            abs_out_root = _abspath_long(output_root)
             for ro_root in self.readonly_roots:
                 if _is_within(abs_out_root, ro_root):
                     raise ReadOnlyViolationError(f"Writing to protected read-only path is forbidden: {abs_out_root}")
             matching_root = self._find_matching_write_root(abs_out_root)
             assert_no_reparse_in_ancestry(abs_out_root, matching_root)
             real_out_root = Path(os.path.realpath(abs_out_root))
-            abs_target = Path(os.path.abspath(raw if raw.is_absolute() else real_out_root / raw))
+            abs_target = _abspath_long(raw if raw.is_absolute() else real_out_root / raw)
             if not _is_within(abs_target, real_out_root):
                 raise PathSecurityError(f"Output path {abs_target} escapes output_root {real_out_root}")
         else:
             base = self.allowed_write_roots[0]
-            abs_target = Path(os.path.abspath(raw if raw.is_absolute() else base / raw))
+            abs_target = _abspath_long(raw if raw.is_absolute() else base / raw)
             for ro_root in self.readonly_roots:
                 if _is_within(abs_target, ro_root):
                     raise ReadOnlyViolationError(f"Writing to protected read-only path is forbidden: {abs_target}")
