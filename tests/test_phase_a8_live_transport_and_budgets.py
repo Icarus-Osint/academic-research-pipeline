@@ -9,7 +9,7 @@ import ssl
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from academic_pipeline.config import load_config
 from academic_pipeline.http_client import (
@@ -98,6 +98,63 @@ class PhaseA8LiveTransportAndBudgetsTests(unittest.TestCase):
         self.assertEqual(seen_conn["host"], "doaj.org")
         self.assertEqual(seen_conn["timeout"], 8.0)
         self.assertTrue(seen_conn["closed"])
+
+    def test_transport_overflow_is_distinct_from_empty_response(self) -> None:
+        transport = StdlibHttpsTransport(allow_live_network=True, max_response_bytes=8)
+        client = ReliableHttpClient(
+            policy=HttpPolicy(allowed_hosts=APPROVED_LIVE_HOSTS, allow_live_network=True, max_response_bytes=32),
+            transport=transport,
+        )
+        request = HttpRequest(provider="crossref", method="GET", url="https://api.crossref.org/works")
+        cases = (
+            (200, [("Content-Length", "9")], b"", HttpOutcomeStatus.FAILED_RESPONSE_TOO_LARGE, 0),
+            (200, [("Content-Length", "9"), ("Content-Length", "0")], b"", HttpOutcomeStatus.FAILED_RESPONSE_TOO_LARGE, 0),
+            (200, [], b"1234567890", HttpOutcomeStatus.FAILED_RESPONSE_TOO_LARGE, 9),
+            (302, [("Location", "/next"), ("Content-Length", "9")], b"", HttpOutcomeStatus.FAILED_RESPONSE_TOO_LARGE, 0),
+            (200, [], b"12345678", HttpOutcomeStatus.SUCCESS, 8),
+            (204, [("Content-Length", "0")], b"", HttpOutcomeStatus.SUCCESS_EMPTY, 0),
+        )
+        for status, headers, payload, expected, bytes_read in cases:
+            with self.subTest(status=status, headers=headers, expected=expected):
+                stream = io.BytesIO(payload)
+                response = Mock(status=status)
+                response.getheaders.return_value = headers
+                response.read.side_effect = stream.read
+                with patch(
+                    "live_acceptance.stdlib_https_transport.http.client.HTTPSConnection"
+                ) as connection:
+                    connection.return_value.getresponse.return_value = response
+                    result = client.request(request)
+                self.assertEqual(result.outcome, expected)
+                self.assertEqual(result.attempts, 1)
+                self.assertEqual(result.status_code, status)
+                self.assertEqual(stream.tell(), bytes_read)
+                if ("Content-Length", "9") in headers:
+                    response.read.assert_not_called()
+                if expected == HttpOutcomeStatus.FAILED_RESPONSE_TOO_LARGE:
+                    self.assertEqual(result.error.code, "RESPONSE_TOO_LARGE")
+                    self.assertEqual(result.body, b"")
+                connection.assert_called_once()
+                connection.return_value.close.assert_called_once()
+
+    def test_unexpected_https_ports_are_rejected_before_connection(self) -> None:
+        transport = StdlibHttpsTransport(allow_live_network=True)
+        with patch("live_acceptance.stdlib_https_transport.http.client.HTTPSConnection") as connection:
+            for port in ("0", "444", "65536", "invalid"):
+                with self.subTest(port=port), self.assertRaises(OSError):
+                    transport(HttpRequest("crossref", "GET", f"https://api.crossref.org:{port}/works"))
+            connection.assert_not_called()
+            response = Mock(status=302)
+            response.getheaders.return_value = [("Location", "https://api.crossref.org:444/works")]
+            response.read.return_value = b""
+            connection.return_value.getresponse.return_value = response
+            client = ReliableHttpClient(
+                policy=HttpPolicy(allowed_hosts=APPROVED_LIVE_HOSTS, allow_live_network=True),
+                transport=transport,
+            )
+            result = client.request(HttpRequest("crossref", "GET", "https://api.crossref.org:443/works"))
+            self.assertEqual(result.outcome, HttpOutcomeStatus.FAILED_TRANSPORT)
+            connection.assert_called_once()
 
     def test_non_transferable_provider_budgets_count_retries_and_redirects(self) -> None:
         calls: list[str] = []

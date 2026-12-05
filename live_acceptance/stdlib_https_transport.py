@@ -10,6 +10,7 @@ from academic_pipeline.http_client import (
     HttpRawResponse,
     HttpRequest,
     LiveNetworkDisabledError,
+    ResponseTooLargeError,
     read_bounded_stream,
 )
 
@@ -62,28 +63,35 @@ class StdlibHttpsTransport:
         if host not in self.allowed_hosts:
             raise OSError(f"Host {host!r} is outside approved live allowlist")
 
-        port = parsed.port or 443
+        try:
+            port = parsed.port
+        except ValueError as exc:
+            raise OSError("Invalid port for live HTTPS request") from exc
+        if port is not None and port != 443:
+            raise OSError("Live HTTPS requests require port 443")
         timeout = req.timeout_seconds if req.timeout_seconds is not None else self.default_timeout_seconds
         target = parsed.path or "/"
         if parsed.query:
             target = f"{target}?{parsed.query}"
 
-        conn = http.client.HTTPSConnection(host, port=port, timeout=timeout, context=self.ssl_context)
+        conn = http.client.HTTPSConnection(host, port=443, timeout=timeout, context=self.ssl_context)
         try:
             conn.request(req.method.upper(), target, headers=dict(req.headers))
             resp = conn.getresponse()
-            headers = {k: v for k, v in resp.getheaders()}
-            cl_raw = resp.getheader("Content-Length")
-            if cl_raw is not None:
+            header_pairs = resp.getheaders()
+            headers = dict(header_pairs)
+            lengths = [value for name, value in header_pairs if name.lower() == "content-length"]
+            if lengths:
                 try:
-                    if int(cl_raw.strip()) > self.max_response_bytes:
-                        return HttpRawResponse(status_code=resp.status, headers=headers, body=b"")
+                    declared = {int(value.strip()) for value in lengths}
                 except ValueError:
-                    pass
+                    declared = set()
+                if len(declared) != 1 or not 0 <= next(iter(declared)) <= self.max_response_bytes:
+                    return HttpRawResponse(status_code=resp.status, headers=headers, body_limit_exceeded=True)
             try:
                 body = read_bounded_stream(resp, max_bytes=self.max_response_bytes)
-            except ValueError:
-                return HttpRawResponse(status_code=resp.status, headers=headers, body=b"x" * (self.max_response_bytes + 1))
+            except ResponseTooLargeError:
+                return HttpRawResponse(status_code=resp.status, headers=headers, body_limit_exceeded=True)
             return HttpRawResponse(status_code=resp.status, headers=headers, body=body)
         finally:
             conn.close()

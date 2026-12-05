@@ -5,8 +5,10 @@ from __future__ import annotations
 import ctypes
 import os
 import stat
+from contextlib import ExitStack, contextmanager
+from ctypes import wintypes
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Iterator
 
 
 def _abspath_long(path: str | Path) -> Path:
@@ -105,6 +107,59 @@ def assert_no_reparse_in_ancestry(target: Path, stop_at: Path) -> None:
             raise PathSecurityError(f"Symlink or junction detected in path: {current}")
 
 
+@contextmanager
+def open_output_parent(parent: Path) -> Iterator[int | None]:
+    """Create and hold a validated output parent for the duration of filesystem operations."""
+    parts = tuple(reversed((parent, *parent.parents)))
+    with ExitStack() as handles:
+        if os.name == "nt":
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            open_directory = kernel32.CreateFileW
+            open_directory.argtypes = [
+                wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+            ]
+            open_directory.restype = wintypes.HANDLE
+            close_handle = kernel32.CloseHandle
+            close_handle.argtypes = [wintypes.HANDLE]
+            close_handle.restype = wintypes.BOOL
+            invalid_handle = ctypes.c_void_p(-1).value
+            file_list_directory = 0x0001
+            share_read_write = 0x0001 | 0x0002
+            open_existing = 3
+            backup_semantics = 0x02000000
+            open_reparse_point = 0x00200000
+            for index, directory in enumerate(parts):
+                if index and not directory.is_dir():
+                    try:
+                        directory.mkdir()
+                    except FileExistsError:
+                        pass
+                # Omit FILE_SHARE_DELETE so checked ancestors cannot be replaced during the write.
+                handle = open_directory(
+                    str(directory), file_list_directory, share_read_write, None, open_existing,
+                    backup_semantics | open_reparse_point, None,
+                )
+                if handle == invalid_handle:
+                    raise ctypes.WinError(ctypes.get_last_error())
+                handles.callback(close_handle, handle)
+                if is_symlink_or_junction(directory) or not directory.is_dir():
+                    raise PathSecurityError(f"Expected a plain output directory: {directory}")
+            yield None
+        else:
+            flags = getattr(os, "O_PATH", os.O_RDONLY) | os.O_DIRECTORY | os.O_NOFOLLOW
+            parent_fd = os.open(parts[0], flags)
+            handles.callback(os.close, parent_fd)
+            for directory in parts[1:]:
+                try:
+                    os.mkdir(directory.name, dir_fd=parent_fd)
+                except FileExistsError:
+                    pass
+                parent_fd = os.open(directory.name, flags, dir_fd=parent_fd)
+                handles.callback(os.close, parent_fd)
+            yield parent_fd
+
+
 class SafePathManager:
     """Enforces read-only protection on baseline directories and isolated write boundaries."""
 
@@ -188,6 +243,8 @@ class SafePathManager:
             matching_root = self._find_matching_write_root(abs_out_root)
             assert_no_reparse_in_ancestry(abs_out_root, matching_root)
             real_out_root = Path(os.path.realpath(abs_out_root))
+            if real_out_root != abs_out_root:
+                raise PathSecurityError(f"Output root changed during validation: {abs_out_root}")
             abs_target = _abspath_long(raw if raw.is_absolute() else real_out_root / raw)
             if not _is_within(abs_target, real_out_root):
                 raise PathSecurityError(f"Output path {abs_target} escapes output_root {real_out_root}")
@@ -212,9 +269,11 @@ class SafePathManager:
         for ro_root in self.readonly_roots:
             if _is_within(resolved_target, ro_root):
                 raise ReadOnlyViolationError(f"Resolved path targets protected read-only directory: {resolved_target}")
+        if resolved_target != abs_target:
+            raise PathSecurityError(f"Output path changed during validation: {abs_target}")
 
         if create_parents:
-            resolved_target.parent.mkdir(parents=True, exist_ok=True)
-            assert_no_reparse_in_ancestry(resolved_target, matching_root)
+            with open_output_parent(resolved_target.parent):
+                assert_no_reparse_in_ancestry(resolved_target, matching_root)
 
         return resolved_target

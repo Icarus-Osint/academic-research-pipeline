@@ -6,6 +6,7 @@ import csv
 import errno
 import io
 import json
+import os
 import socket
 import subprocess
 import tempfile
@@ -31,7 +32,7 @@ from academic_pipeline.evidence import (
     assess_evidence,
 )
 from academic_pipeline.migration_v1_to_v2 import migrate_v1_to_v2
-from academic_pipeline.paths import SafePathManager
+from academic_pipeline.paths import ReadOnlyViolationError, SafePathManager
 from academic_pipeline.schema_v2 import (
     HISTORICAL_V1_COLUMNS,
     SCHEMA_VERSION_V2,
@@ -295,6 +296,35 @@ class PhaseA3SchemaAndMigrationTests(unittest.TestCase):
             self.assertFalse(target.exists())
             self.assertEqual(existing.read_text(encoding="utf-8"), "do-not-overwrite")
             self.assertEqual([p for p in exports.iterdir() if p.name.endswith(".staging")], [])
+
+    def test_atomic_io_holds_parent_until_verification_and_cleans_staging(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exports = root / "exports"
+            baseline = root / "baseline"
+            baseline.mkdir()
+            protected = baseline / "keep.txt"
+            protected.write_bytes(b"unchanged")
+            pm = SafePathManager(allowed_write_roots=[exports], readonly_roots=[baseline])
+            target = exports / "nested" / "report.txt"
+
+            def interrupt(staging: Path) -> None:
+                if os.name == "nt":
+                    with self.assertRaises(PermissionError):
+                        staging.parent.rename(exports / "moved")
+                self.assertEqual(staging.read_bytes(), b"pending")
+                raise AtomicWriteError("simulated interruption")
+
+            with self.assertRaisesRegex(AtomicWriteError, "simulated interruption"):
+                atomic_write_bytes(pm, target, b"pending", _before_publish=interrupt)
+            self.assertEqual(list(target.parent.iterdir()), [])
+            target.write_bytes(b"existing")
+            with self.assertRaises(FileExistsError):
+                atomic_write_bytes(pm, target, b"new")
+            with self.assertRaises(ReadOnlyViolationError):
+                atomic_write_bytes(pm, protected, b"new")
+            self.assertEqual(target.read_bytes(), b"existing")
+            self.assertEqual(protected.read_bytes(), b"unchanged")
 
     def test_configuration_consistency_and_zotero_privacy_protection(self) -> None:
         cfg = load_config(
