@@ -4,6 +4,9 @@
 # Allowlisted minimal code, config templates, docs, and sanitized test fixtures
 !.gitignore
 !README.md
+!LICENSE
+!SECURITY.md
+!CONTRIBUTING.md
 !.env.example
 !pyproject.toml
 !requirements-core.txt

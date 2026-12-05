@@ -1,27 +1,32 @@
 # Academic Research Pipeline
 
-An offline-first, evidence-aware Python toolkit for managing qualitative and comparative academic literature curation, bibliographic verification, Zotero RIS deduplication and reconciliation, conservative metadata enrichment, and research tracking.
+[![Offline Verification CI](https://github.com/Icarus-Osint/academic-research-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/Icarus-Osint/academic-research-pipeline/actions/workflows/ci.yml)
+[![Security CI](https://github.com/Icarus-Osint/academic-research-pipeline/actions/workflows/security.yml/badge.svg)](https://github.com/Icarus-Osint/academic-research-pipeline/actions/workflows/security.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **Epistemic & Scope Disclaimer:** This toolkit does **not** automatically verify full-text scholarly arguments, replace close reading, write verified thesis prose, mutate live Zotero SQLite databases, or run LLM pipelines (`Mistral` / external LLM integration is **not** implemented). Every analytical claim and citation requires manual inspection of primary and full-text sources by the researcher.
+An offline-first, evidence-aware Python research automation toolkit for qualitative and comparative academic literature curation, bibliographic verification, Zotero RIS deduplication and reconciliation, conservative metadata enrichment, and structured reading tracking.
+
+> **Epistemic & Scope Disclaimer:** Built as a personal academic research support project, this toolkit does **not** automatically verify full-text scholarly arguments, replace close reading, write verified thesis prose, mutate live Zotero SQLite databases, or run LLM pipelines (`Mistral` / external LLM integration is **not** implemented). Every analytical claim and citation requires manual inspection of primary and full-text sources by the researcher.
 
 ---
 
 ## Table of Contents
-1. [Project Overview & Research Problem](#1-project-overview--research-problem)
-2. [System Architecture](#2-system-architecture)
+1. [Project Overview, Objectives & Practical Use Cases](#1-project-overview-objectives--practical-use-cases)
+2. [System Architecture & Technology Stack](#2-system-architecture--technology-stack)
 3. [Academic Source Discovery & Bibliographic Verification](#3-academic-source-discovery--bibliographic-verification)
 4. [Persistent Identifier Matching, Deduplication & Conflict Detection](#4-persistent-identifier-matching-deduplication--conflict-detection)
 5. [Reversible Enrichment & Evidence-Depth Classification](#5-reversible-enrichment--evidence-depth-classification)
 6. [Citation-Readiness Limitations](#6-citation-readiness-limitations)
 7. [Zotero Inventory Reconciliation & Selective Sync Prep](#7-zotero-inventory-reconciliation--selective-sync-prep)
 8. [Excel Reporting & NotebookLM Preparation](#8-excel-reporting--notebooklm-preparation)
-9. [API Cost Controls, Offline-First Design & Privacy Integrity](#9-api-cost-controls-offline-first-design--privacy-integrity)
-10. [Installation, Configuration & Safe Usage](#10-installation-configuration--safe-usage)
+9. [API Cost Controls, Security CI & Privacy Integrity](#9-api-cost-controls-security-ci--privacy-integrity)
+10. [Installation, Configuration & Synthetic Usage](#10-installation-configuration--synthetic-usage)
 11. [Current Limitations & Non-Goals](#11-current-limitations--non-goals)
+12. [License, Third-Party Rights & Responsible Use](#12-license-third-party-rights--responsible-use)
 
 ---
 
-## 1. Project Overview & Research Problem
+## 1. Project Overview, Objectives & Practical Use Cases
 
 Qualitative and comparative social-science researchers frequently combine records across manual spreadsheets, institutional repository exports, Zotero RIS libraries, and open bibliographic indexes (`Crossref`, `OpenAlex`, `OpenAIRE`, `DOAJ`). Without strict provenance controls, typical workflows suffer from:
 - **Silent metadata overwrites**, where print vs. online-first years, edited-book vs. monograph labels, or book reviews vs. original books are collapsed.
@@ -29,11 +34,11 @@ Qualitative and comparative social-science researchers frequently combine record
 - **False epistemic confidence**, where abstract availability or an Open Access PDF link is mistaken for inspected full-text evidence.
 - **Spreadsheet formula risks & lost reading notes**, when CSV/Excel exports regenerate over researcher notes or leave leading `=`, `+`, `-`, `@` formulas unescaped.
 
-This project addresses these issues with deterministic, reversible, audit-first Python modules that keep private project datasets completely separated from source control.
+This project addresses these issues with deterministic, reversible, audit-first Python modules that keep private project datasets completely separated from source control. Practical use cases include periodic candidate triage for thesis literature reviews, reproducible Excel reading-queue generation with note preservation, and non-destructive Zotero RIS duplicate detection.
 
 ---
 
-## 2. System Architecture
+## 2. System Architecture & Technology Stack
 
 ```mermaid
 flowchart TD
@@ -52,6 +57,37 @@ flowchart TD
     W0 --> H
     G --> I["Final Offline Zotero Reconciliation & Selective Update Lists (zotero_reconciliation.py, zotero_final_reconciliation.py)"]
     D --> J["Read-Only Reading Tracker Preservation & NotebookLM Prep (reading_management.py, notebooklm_prep.py)"]
+```
+
+### Technology Stack & Repository Structure
+
+| Component | Details |
+|---|---|
+| Language & Runtime | Python `>=3.12` (CI tested on `3.12` and `3.13`; local dev validated on `3.15`) |
+| Pinned Dependencies (`requirements-core.txt`) | `openpyxl==3.1.5`, `et-xmlfile==2.0.0` (stdlib HTTP/HTTPS transport, zero LLM SDKs) |
+| Open Scholarly APIs (Network-Gated) | `Crossref`, `OpenAlex`, `OpenAIRE`, `DOAJ` (`allow_live_network=False` by default) |
+| Regression & Security CI | `unittest` (`92` offline socket-blocked tests), `Gitleaks 8.30.1`, `Bandit 1.9.4`, `pip-audit 2.10.1` |
+
+```text
+academic-research-pipeline/
+├── .github/workflows/
+│   ├── ci.yml                     # 4-matrix offline unit, privacy & export tests (Ubuntu/Windows, Py 3.12/3.13)
+│   └── security.yml               # Standalone Gitleaks 8.30.1, Bandit 1.9.4 & pip-audit 2.10.1
+├── .gitignore                     # Default-deny allowlist blocking .ris/.bib/.xlsx/.csv/.pdf/.env/runtime_data
+├── CONTRIBUTING.md
+├── LICENSE                        # MIT License
+├── README.md
+├── SECURITY.md
+├── academic_pipeline/             # Core offline-first verification, dedup, workbook & Zotero reconciliation modules
+│   └── providers/                 # Network-gated Crossref, OpenAlex, OpenAIRE, DOAJ adapters
+├── config/                        # Sanitized JSON configuration schemas & templates (*.example.json)
+├── docs/                          # Compatibility, supply-chain, Zotero & weekly operational guides
+├── live_acceptance/               # Explicitly bounded live-acceptance runners (network off by default)
+├── pyproject.toml
+├── requirements-core.txt          # Pinned pure-Python dependencies only
+└── tests/
+    ├── fixtures/                  # Sanitized synthetic JSON/RIS fixtures only
+    └── test_*.py                  # 92 offline unit, privacy & acceptance regression tests
 ```
 
 ---
@@ -118,16 +154,17 @@ flowchart TD
 
 ---
 
-## 9. API Cost Controls, Offline-First Design & Privacy Integrity
+## 9. API Cost Controls, Security CI & Privacy Integrity
 
 - **Offline-First & Default-Disabled Network** (`http_client.py`, `stdlib_https_transport.py`): Both `HttpPolicy.allow_live_network` and `StdlibHttpsTransport.allow_live_network` default to `False`. Raising `LiveNetworkDisabledError` prevents unintended network traffic; offline tests enforce `_BlockedSocket`.
 - **Hard Session & Per-Provider Budgets**: Bounded retry/backoff, allowed-host allowlisting, secret/email redaction in logs (`[REDACTED_EMAIL]`), response byte limits, and zero-cost tracking (only free open scholarly APIs are implemented).
 - **Atomic Exports & Baseline Integrity** (`atomic_io.py`, `backup_integrity.py`, `paths.py`): Uses exclusive staging + `fsync` + SHA-256 verification + `os.link` atomic publication (fail-closed if target exists) plus symlink/junction rejection and SHA-256 baseline verification.
+- **Automated Regression & Security CI:** `.github/workflows/ci.yml` executes `compileall`, `pip check`, all `92` offline unit tests, privacy gates (`test_publication_privacy`), and synthetic export checks across Ubuntu and Windows (`Python 3.12` / `3.13`). `.github/workflows/security.yml` runs SHA-256-verified standalone `Gitleaks 8.30.1` across full Git history and working tree, `Bandit 1.9.4` (Medium/High gate), and `pip-audit 2.10.1`.
 - **Strict Git Exclusion**: `.gitignore` blocks `.env`, `.venv/`, `runtime_data/`, `.ris`, `.bib`, `.xlsx`, `.csv`, `.pdf`, `.sqlite`, and private logs.
 
 ---
 
-## 10. Installation, Configuration & Safe Usage
+## 10. Installation, Configuration & Synthetic Usage
 
 ### Requirements
 - **Python:** Configured for `>=3.12` (`.github/workflows/ci.yml` targets Python `3.12` and `3.13` on Ubuntu and Windows; local development tests validated offline on `Python 3.15`).
@@ -141,16 +178,17 @@ python -m pip install --no-deps -r requirements-core.txt
 python -m pip check
 ```
 
-### Offline Verification
+### Offline Verification (92 Tests, Zero Secrets)
 ```bash
 python -m compileall -q academic_pipeline live_acceptance tests
 python -B -m unittest discover -s tests -t . -v
 ```
 
-### Safe Example Configuration
+### Safe Example Configuration & Synthetic Replay
 Copy `config/pipeline.example.json`, `config/research_profile.example.json`, `config/weekly_schedule.example.json`, `config/mistral_inbox_schema.example.json`, and `.env.example` locally when customizing a research project. Keep `allow_live_network: false` until an explicit bounded verification run is approved, and store all private `.ris`/`.xlsx`/`.json` inputs inside Git-ignored `runtime_data/`. For scheduled weekly runs on Windows Task Scheduler, see `docs/WEEKLY_OPERATIONAL_GUIDE.md` (`IgnoreNew`, `PT20M` / `900s` timeout, least privilege, and zero credentials in CLI arguments).
 
 ```python
+import json
 from pathlib import Path
 from academic_pipeline.paths import SafePathManager
 from academic_pipeline.zotero_reconciliation import reconcile_updated_zotero_inventory
@@ -159,7 +197,8 @@ pm = SafePathManager(
     allowed_write_roots=[Path("runtime_data/exports")],
     readonly_roots=[Path("runtime_data")],
 )
-# Inspect Zotero RIS inventory safely offline without modifying Zotero:
+# Inspect bundled synthetic fixtures completely offline:
+synthetic = json.loads(Path("tests/fixtures/sanitized_records.json").read_text(encoding="utf-8"))
 # reconcile_updated_zotero_inventory(...)
 ```
 
@@ -180,3 +219,12 @@ python -m academic_pipeline.weekly_runner --config-path config/weekly_schedule.e
 - **Isolated Sync Source Only:** `drive_bridge.py` ingests validated candidate files strictly from the single configured discovery inbox directory; secondary report/archive folders remain uningested unless separate validated schemas are introduced.
 - **Offline CI vs. Unattended Runtime Scope:** Unit tests, privacy gates, and GitHub Actions CI run strictly offline against synthetic fixtures (`_BlockedSocket`); unattended scheduled runs require local desktop session availability, active local sync mounting, and explicit live-budget authorization.
 - **No Production Server Deployment:** Designed strictly as a local/CI CLI and Python research toolkit, not a multi-tenant web service.
+
+---
+
+## 12. License, Third-Party Rights & Responsible Use
+
+- **License:** Original source code, configuration templates, synthetic fixtures, and documentation in this repository are licensed under the **MIT License** ([`LICENSE`](LICENSE)).
+- **Third-Party Content Exclusion:** The MIT License grants **no** rights to copyrighted academic publications, publisher PDFs, external bibliographic databases or API terms (`Crossref`, `OpenAlex`, `OpenAIRE`, `DOAJ`), institutional/Zotero trademarks, or private/unpublished thesis materials (all excluded from this repository).
+- **Responsible Use:** Comply with open scholarly API rate limits and terms of service, keep private research libraries excluded in `runtime_data/`, and manually verify every scholarly citation against primary full-text sources.
+- **AI-Assisted Development Disclosure:** Portions of module scaffolding, test suites, refactoring phases, and documentation were developed iteratively with AI coding-assistant support under human research specification, privacy auditing, and offline verification.
