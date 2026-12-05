@@ -10,7 +10,7 @@ Thank you for your interest in **Academic Research Pipeline**, a personal qualit
    - Never auto-merge conflicting DOI/ISBN or title-only records; preserve conflict flags for manual review.
    - Never mutate Zotero SQLite databases directly.
 3. **Strict privacy & copyright hygiene:**
-   - Never commit `.env` files, personal Zotero RIS exports, full-text article PDFs, unpublished thesis drafts, supervisor notes, personal emails, or real Google Drive / OneDrive identifiers.
+   - Never commit `.env` files, personal Zotero RIS exports, full-text article PDFs, unpublished thesis drafts, supervisor notes, personal emails, or real cloud-sync folder/document identifiers.
    - Keep `tests/fixtures/` strictly synthetic and public-safe (`tests/test_publication_privacy.py` must continue to pass cleanly).
 
 ## Running Checks Before Opening a Pull Request
