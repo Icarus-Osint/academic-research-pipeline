@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import stat
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -121,7 +122,7 @@ def _validate_candidate_payload_bytes(filename: str, raw_bytes: bytes) -> tuple[
 
     elif suffix == ".csv":
         try:
-            reader = csv.DictReader(io.StringIO(text))
+            reader = csv.DictReader(io.StringIO(text), strict=True)
             if not reader.fieldnames:
                 return False, 0, "missing_csv_header"
             for idx, row in enumerate(reader, start=1):
@@ -239,7 +240,9 @@ def run_drive_bridge(
             continue
 
         try:
-            st = src_path.stat()
+            st = src_path.lstat()
+            if not stat.S_ISREG(st.st_mode) or is_symlink_or_junction(src_path):
+                raise OSError("Source entry is no longer a regular file")
             if st.st_size <= 0:
                 rejected.append((name, "empty_or_incomplete_zero_bytes"))
                 log_lines.append(f"[{datetime.now(timezone.utc).isoformat()}] REJECTED zero_bytes: {name}")
@@ -248,13 +251,36 @@ def run_drive_bridge(
                 rejected.append((name, f"exceeds_max_file_bytes:{st.st_size}"))
                 log_lines.append(f"[{datetime.now(timezone.utc).isoformat()}] REJECTED oversized ({st.st_size}B): {name}")
                 continue
-            raw_bytes = src_path.read_bytes()
+            flags = (
+                os.O_RDONLY | getattr(os, "O_BINARY", 0)
+                | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+            )
+            with os.fdopen(os.open(src_path, flags), "rb") as source:
+                opened = os.fstat(source.fileno())
+                if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(st, opened):
+                    raise OSError("Source entry changed before it could be read")
+                raw_bytes = source.read(max_file_bytes + 1)
+                after_read = os.fstat(source.fileno())
+                current = src_path.lstat()
         except OSError as exc:
             rejected.append((name, f"sync_or_read_error:{exc}"))
             log_lines.append(f"[{datetime.now(timezone.utc).isoformat()}] REJECTED read_error: {name} ({exc})")
             continue
 
-        if len(raw_bytes) != st.st_size or len(raw_bytes) == 0:
+        if len(raw_bytes) > max_file_bytes:
+            rejected.append((name, f"exceeds_max_file_bytes:>{max_file_bytes}"))
+            log_lines.append(f"[{datetime.now(timezone.utc).isoformat()}] REJECTED oversized during read: {name}")
+            continue
+
+        if (
+            len(raw_bytes) != st.st_size
+            or not os.path.samestat(st, current)
+            or is_symlink_or_junction(src_path)
+            or any(
+                (snapshot.st_size, snapshot.st_mtime_ns) != (st.st_size, st.st_mtime_ns)
+                for snapshot in (opened, after_read, current)
+            )
+        ):
             rejected.append((name, "incomplete_sync_size_mismatch"))
             log_lines.append(f"[{datetime.now(timezone.utc).isoformat()}] REJECTED size_mismatch: {name}")
             continue

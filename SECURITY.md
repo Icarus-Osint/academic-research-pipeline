@@ -26,6 +26,12 @@ Please include:
 - CSV/Excel formula-injection neutralization (`academic_pipeline/excel_workbooks.py`).
 - Automated secret, SAST, and dependency scanning (`Gitleaks`, `Bandit`, `pip-audit`).
 
+## Output Directory Trust Boundary
+
+Configure output directories on a trusted filesystem. Use filesystem permissions or ACLs to restrict who can modify entries in the output directories and their ancestors. Grant that access only to the pipeline account and trusted operators. Run processes that share the pipeline account within the same trust boundary.
+
+On POSIX, directory descriptors keep publication and cleanup relative to the directory originally opened, even if the directory moves. The final identity checks and filesystem operations are separate, so the isolation guarantee depends on those directory permissions throughout the export.
+
 ## Non-Goals
 
 - Bypassing publisher paywalls, institutional logins, CAPTCHAs, or anti-bot restrictions.

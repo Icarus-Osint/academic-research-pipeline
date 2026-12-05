@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import socket
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from academic_pipeline.drive_bridge import run_drive_bridge
+from academic_pipeline.drive_bridge import DEFAULT_MAX_BRIDGE_FILE_BYTES, run_drive_bridge
 from academic_pipeline.phase_a9_3_quality import build_phase_a10_privacy_inventory
 from academic_pipeline.weekly_runner import main as weekly_main
 from tests.test_weekly_runner import _build_synthetic_registry
@@ -163,6 +164,76 @@ class DriveBridgeOfflineTests(unittest.TestCase):
             self.assertEqual(len(res.ingested_files), 0)
             self.assertEqual(res.rejected_files[0][0], "too_big.json")
             self.assertIn("exceeds_max_file_bytes", res.rejected_files[0][1])
+
+    def test_reads_are_bounded_and_changing_or_invalid_files_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            drive = root / "drive"
+            drive.mkdir()
+            payload = b'[{"Title":"Example Academic Paper","Discovery_Source":"External_Sync_Weekly"}]'
+            max_bytes = len(payload) + 8
+            growing = drive / "a_growing.json"
+            changing = drive / "b_changing.json"
+            for path in (growing, changing):
+                path.write_bytes(payload)
+            (drive / "c_malformed.json").write_bytes(b"\xff")
+            (drive / "d_incomplete.json").write_bytes(b'[{"Title":')
+            (drive / "e_incomplete.csv").write_bytes(b'Title,Discovery_Source\n"Example title,External')
+            real_fdopen = os.fdopen
+
+            def open_test_source(fd, mode):
+                source = real_fdopen(fd, mode)
+                identity = os.fstat(fd)
+                original_read = source.read
+
+                def read(size):
+                    self.assertEqual(size, max_bytes + 1)
+                    if os.path.samestat(identity, growing.stat()):
+                        with growing.open("ab") as writer:
+                            writer.write(b" " * 64)
+                    elif os.path.samestat(identity, changing.stat()):
+                        os.utime(changing, ns=(identity.st_atime_ns, identity.st_mtime_ns - 2_000_000_000))
+                    return original_read(size)
+
+                source.read = read
+                return source
+
+            with (
+                patch("academic_pipeline.drive_bridge.os.fdopen", side_effect=open_test_source),
+                patch("academic_pipeline.drive_bridge.atomic_write_text"),
+                patch("academic_pipeline.drive_bridge.atomic_write_bytes") as publish,
+            ):
+                result = run_drive_bridge(
+                    source_dir=drive, inbox_dir=root / "inbox", state_dir=root / "state",
+                    logs_dir=root / "logs", max_file_bytes=max_bytes,
+                )
+            publish.assert_not_called()
+            errors = dict(result.rejected_files)
+            self.assertTrue(errors[growing.name].startswith("exceeds_max_file_bytes"))
+            self.assertEqual(errors[changing.name], "incomplete_sync_size_mismatch")
+            self.assertTrue(errors["c_malformed.json"].startswith("invalid_utf8"))
+            self.assertTrue(errors["d_incomplete.json"].startswith("invalid_or_incomplete_json"))
+            self.assertTrue(errors["e_incomplete.csv"].startswith("invalid_or_incomplete_csv"))
+
+    def test_default_limit_rejects_oversized_source_before_opening_it(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            drive = root / "drive"
+            drive.mkdir()
+            with (drive / "oversized.json").open("wb") as source:
+                source.truncate(DEFAULT_MAX_BRIDGE_FILE_BYTES + 1)
+            with (
+                patch("academic_pipeline.drive_bridge.os.fdopen") as open_source,
+                patch("academic_pipeline.drive_bridge.atomic_write_text"),
+            ):
+                result = run_drive_bridge(
+                    source_dir=drive, inbox_dir=root / "inbox", state_dir=root / "state",
+                    logs_dir=root / "logs",
+                )
+            open_source.assert_not_called()
+            self.assertEqual(
+                result.rejected_files, (("oversized.json", f"exceeds_max_file_bytes:{DEFAULT_MAX_BRIDGE_FILE_BYTES + 1}"),)
+            )
 
     def test_interrupted_write_allows_clean_recovery_on_restart(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

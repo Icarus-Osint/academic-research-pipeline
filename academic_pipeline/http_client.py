@@ -15,6 +15,10 @@ class LiveNetworkDisabledError(RuntimeError):
     """Raised whenever live network access is attempted while network access is disabled."""
 
 
+class ResponseTooLargeError(ValueError):
+    """Raised when a bounded HTTP response stream exceeds its byte limit."""
+
+
 class HttpOutcomeStatus(str, Enum):
     SUCCESS = "success"
     SUCCESS_EMPTY = "success_empty"
@@ -43,6 +47,7 @@ class HttpRawResponse:
     status_code: int
     headers: Mapping[str, str] = field(default_factory=dict)
     body: bytes = b""
+    body_limit_exceeded: bool = False
 
 
 @dataclass(frozen=True)
@@ -141,7 +146,7 @@ def read_bounded_stream(stream: BinaryIO, max_bytes: int, chunk_size: int = 8192
             break
         total += len(chunk)
         if total > max_bytes:
-            raise ValueError(f"Response stream exceeded max_response_bytes ({max_bytes})")
+            raise ResponseTooLargeError(f"Response stream exceeded max_response_bytes ({max_bytes})")
         chunks.append(chunk)
     return b"".join(chunks)
 
@@ -421,14 +426,14 @@ class ReliableHttpClient:
                     "status_code": resp.status_code,
                     "response_bytes": len(resp.body),
                     "rate_limit_headers": rl_headers,
-                    "error_type": None,
+                    "error_type": "RESPONSE_TOO_LARGE" if resp.body_limit_exceeded else None,
                     "error_body_excerpt": error_excerpt,
                     "provider_requests_used": self.provider_requests_used[provider],
                     "session_requests_used": self.requests_used,
                 }
             )
 
-            if resp.status_code not in _REDIRECT_STATUSES:
+            if resp.body_limit_exceeded or resp.status_code not in _REDIRECT_STATUSES:
                 safe_u = _redact_url_queries(redact_sensitive_text(current_url, extra_secrets=self._secrets))
                 return resp, None, safe_u
 
@@ -661,7 +666,7 @@ class ReliableHttpClient:
                 except ValueError:
                     cl_val = -1
                 if cl_val < 0 or cl_val > byte_limit:
-                    msg = f"Declared Content-Length {cl_raw!r} invalid or exceeds limit {byte_limit}"
+                    msg = f"Declared Content-Length is invalid or exceeds limit {byte_limit}"
                     self._record_gap(provider, "RESPONSE_TOO_LARGE", msg, effective_safe_url)
                     return HttpResult(
                         provider=provider,
@@ -679,8 +684,12 @@ class ReliableHttpClient:
                         ),
                     )
 
-            if len(resp.body) > byte_limit:
-                msg = f"Response body {len(resp.body)} bytes exceeds limit {byte_limit}"
+            if resp.body_limit_exceeded or len(resp.body) > byte_limit:
+                msg = (
+                    "Response exceeded the transport byte limit"
+                    if resp.body_limit_exceeded
+                    else f"Response body {len(resp.body)} bytes exceeds limit {byte_limit}"
+                )
                 self._record_gap(provider, "RESPONSE_TOO_LARGE", msg, effective_safe_url)
                 return HttpResult(
                     provider=provider,

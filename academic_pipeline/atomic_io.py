@@ -13,8 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from academic_pipeline.backup_integrity import compute_sha256
-from academic_pipeline.paths import SafePathManager, is_symlink_or_junction
+from academic_pipeline.paths import PathSecurityError, SafePathManager, open_output_parent
 
 
 class AtomicWriteError(OSError):
@@ -71,64 +70,76 @@ def atomic_write_bytes(
     (including under concurrent exports), guaranteeing zero silent overwrites. If the underlying
     filesystem does not support hard links, fail closed without falling back to overwriting APIs.
     """
-    dest = path_manager.resolve_output_path(target, output_root=output_root, create_parents=True)
-    if dest.exists() or is_symlink_or_junction(dest):
-        raise FileExistsError(f"Refusing to overwrite existing output file: {dest}")
-
+    dest = path_manager.resolve_output_path(target, output_root=output_root)
     expected_sha = hashlib.sha256(payload).hexdigest()
     expected_size = len(payload)
     staging = dest.parent / f".tmp_{dest.name}_{uuid.uuid4().hex}.staging"
 
-    open_flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0)
-    try:
-        fd = os.open(staging, open_flags, 0o600)
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(payload)
-            handle.flush()
-            os.fsync(handle.fileno())
-
-        actual_size = staging.stat().st_size
-        if actual_size != expected_size:
-            raise AtomicWriteError(f"Staged size mismatch: expected {expected_size}, got {actual_size}")
-        actual_sha = compute_sha256(staging)
-        if actual_sha != expected_sha:
-            raise AtomicWriteError(f"Staged SHA-256 mismatch: expected {expected_sha}, got {actual_sha}")
-
-        if _before_publish is not None:
-            _before_publish(staging)
-
-        # Narrow TOCTOU window: re-validate destination path containment and absence right before publish
-        path_manager.resolve_output_path(dest, output_root=output_root, create_parents=False)
-        if dest.exists() or is_symlink_or_junction(dest):
-            raise FileExistsError(f"Refusing to overwrite destination created concurrently: {dest}")
-
-        # Kernel-atomic publish that NEVER overwrites an existing file
-        link_impl = _link_fn if _link_fn is not None else os.link
+    open_flags = os.O_CREAT | os.O_EXCL | os.O_RDWR | getattr(os, "O_BINARY", 0)
+    with open_output_parent(dest.parent) as parent_fd:
+        stage_entry = staging if parent_fd is None else staging.name
+        dest_entry = dest if parent_fd is None else dest.name
         try:
-            link_impl(staging, dest)
-        except FileExistsError:
-            raise
-        except OSError as exc:
-            unsupported = {
-                code
-                for code in (
-                    getattr(errno, "EPERM", None),
-                    getattr(errno, "EXDEV", None),
-                    getattr(errno, "ENOTSUP", None),
-                    getattr(errno, "EOPNOTSUPP", None),
-                )
-                if code is not None
-            }
-            if exc.errno in unsupported or getattr(exc, "winerror", None) in {1, 50}:
-                raise AtomicWriteError(
-                    "Atomic non-overwriting hard-link publish is unsupported on this filesystem; "
-                    f"failing closed without overwriting ({exc})"
-                ) from exc
-            raise
-    finally:
-        if staging.exists():
+            os.stat(dest_entry, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise FileExistsError(f"Refusing to overwrite existing output file: {dest}")
+
+        fd = os.open(stage_entry, open_flags, 0o600, dir_fd=parent_fd)
+        stage_stat = None
+        try:
+            with os.fdopen(fd, "w+b") as handle:
+                stage_stat = os.fstat(handle.fileno())
+                handle.write(payload)
+                handle.flush()
+                os.fsync(handle.fileno())
+
+                if _before_publish is not None:
+                    _before_publish(staging)
+
+                verified_stat = os.fstat(handle.fileno())
+                actual_size = verified_stat.st_size
+                if actual_size != expected_size:
+                    raise AtomicWriteError(f"Staged size mismatch: expected {expected_size}, got {actual_size}")
+                handle.seek(0)
+                actual_sha = hashlib.file_digest(handle, "sha256").hexdigest()
+                if actual_sha != expected_sha:
+                    raise AtomicWriteError(f"Staged SHA-256 mismatch: expected {expected_sha}, got {actual_sha}")
+
+            path_manager.resolve_output_path(dest, output_root=output_root)
+            if parent_fd is not None and not os.path.samestat(
+                dest.parent.stat(follow_symlinks=False), os.fstat(parent_fd)
+            ):
+                raise PathSecurityError(f"Output parent changed before publication: {dest.parent}")
+            current_stage = os.stat(stage_entry, dir_fd=parent_fd, follow_symlinks=False)
+            if (
+                not os.path.samestat(verified_stat, current_stage)
+                or verified_stat.st_size != current_stage.st_size
+                or verified_stat.st_mtime_ns != current_stage.st_mtime_ns
+            ):
+                raise AtomicWriteError("Staging entry changed before publication")
+
             try:
-                staging.unlink()
+                if _link_fn is not None:
+                    _link_fn(staging, dest)
+                elif parent_fd is None:
+                    os.link(staging, dest)
+                else:
+                    os.link(stage_entry, dest_entry, src_dir_fd=parent_fd, dst_dir_fd=parent_fd, follow_symlinks=False)
+            except OSError as exc:
+                unsupported = {errno.EPERM, errno.EXDEV, errno.ENOTSUP, errno.EOPNOTSUPP}
+                if exc.errno in unsupported or getattr(exc, "winerror", None) in {1, 50}:
+                    raise AtomicWriteError(
+                        "Atomic hard-link publication is unsupported on this filesystem"
+                    ) from exc
+                raise
+        finally:
+            try:
+                if stage_stat is not None and os.path.samestat(
+                    stage_stat, os.stat(stage_entry, dir_fd=parent_fd, follow_symlinks=False)
+                ):
+                    os.unlink(stage_entry, dir_fd=parent_fd)
             except OSError:
                 pass
 
