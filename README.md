@@ -37,13 +37,19 @@ This project addresses these issues with deterministic, reversible, audit-first 
 
 ```mermaid
 flowchart TD
+    S["Synced Cloud Folder (<SYNC_SOURCE_DIR>)"] -->|Read-Only Validated Copy| B0["Drive Bridge & SHA-256 Ledger (drive_bridge.py)"]
+    B0 --> I0["Local Candidate Inbox (runtime_data/inbox/, Git-ignored)"]
+    I0 --> W0["Controlled Weekly Runner & Budget Ledger (weekly_runner.py)"]
     A["Curated Historical Records & Zotero RIS Exports (runtime_data/, Git-ignored)"] --> B["Schema v2 Migration & Identifier Normalization (schema_v2.py, identifiers.py)"]
     B --> C["Anti-Transitive Deduplication & Conflict Preservation (deduplication.py, consolidation.py)"]
+    W0 --> C
     C --> D["Configurable Priority Scoring & Core Reading Calibration (reading_calibration.py, reading_management.py)"]
     C --> E["Network-Gated Provider Adapters: Crossref / OpenAlex / OpenAIRE / DOAJ (http_client.py, providers/)"]
+    W0 --> E
     E --> F["Bibliographic Verification & Conflict Subclassification (verification.py, bibliographic_workflow.py, bulk_enrichment.py)"]
     F --> G["Conflict Normalization & Conservative Missing-Field Enrichment (phase_a9_3_quality.py, phase_a9_4_finalization.py)"]
     G --> H["Versioned Candidate Exports & Revertible Manifests (atomic_io.py, excel_workbooks.py)"]
+    W0 --> H
     G --> I["Final Offline Zotero Reconciliation & Selective Update Lists (zotero_reconciliation.py, zotero_final_reconciliation.py)"]
     D --> J["Read-Only Reading Tracker Preservation & NotebookLM Prep (reading_management.py, notebooklm_prep.py)"]
 ```
@@ -58,6 +64,10 @@ flowchart TD
   - `OpenAIREAdapter` (`api.openaire.eu/graph`): Uses `pid=` DOI queries with automatic circuit-breaking on HTTP `400` malformed-identifier responses.
   - `DOAJAdapter` (`doaj.org/api/v4`): Queries Open Access metadata using explicit `bibjson.identifier.id` DOI syntax.
 - **Exact Identity Validation** (`verification.py`, `bibliographic_workflow.py`): Rejects ISSN-only collisions or unvalidated first-search hits (`MatchConfidence.NO_MATCH`) unless identifier or strict title+author rules agree.
+- **Controlled Weekly Candidate Discovery & Read-Only Cloud Sync Bridge** (`weekly_runner.py`, `drive_bridge.py`):
+  - **External Candidate Ingestion:** Reads `.json`, `.jsonl`, and `.csv` discovery exports matching `config/mistral_inbox_schema.example.json` without executing any Mistral/Gemini LLM API calls; every record enters strictly as `unverified_candidate` / `metadata_review_required`.
+  - **Read-Only Cloud Drive Bridge (`drive_bridge.py`):** Optionally monitors one designated local Google Drive for Desktop sync folder (`--drive-source-dir <SYNC_SOURCE_DIR>`) strictly read-only, rejecting symlinks, unsafe filenames, `.md`/temp files (`.tmp`, `.part`, `.crdownload`), connection probes (`_connection_test.json`, `production_data: false`), malformed payloads, and synthetic test DOIs while preventing duplicate imports via persistent SHA-256 tracking (`drive_bridge_state.json`) and atomic file staging. Separate archive folders are **never** automatically ingested.
+  - **Persistent Weekly Budgets & Safe Resumption:** Tracks cumulative ISO-week HTTP requests (`weekly_budget_ledger.json`; default caps Crossref `25`, OpenAlex `25`, OpenAIRE `15`, DOAJ `15`, total `80`, `\$0.00` ceiling), commits `processed_candidates.json` only after durable export creation, preserves offline dry runs without blocking later live verification, and routes all additions through manual review workbooks (`Weekly_Metadata_Review_Queue_*.xlsx`).
 
 ---
 
@@ -138,7 +148,7 @@ python -B -m unittest discover -s tests -t . -v
 ```
 
 ### Safe Example Configuration
-Copy `config/pipeline.example.json`, `config/research_profile.example.json`, and `.env.example` locally when customizing a research project. Keep `allow_live_network: false` until an explicit bounded verification run is approved, and store all private `.ris`/`.xlsx`/`.json` inputs inside Git-ignored `runtime_data/`.
+Copy `config/pipeline.example.json`, `config/research_profile.example.json`, `config/weekly_schedule.example.json`, `config/mistral_inbox_schema.example.json`, and `.env.example` locally when customizing a research project. Keep `allow_live_network: false` until an explicit bounded verification run is approved, and store all private `.ris`/`.xlsx`/`.json` inputs inside Git-ignored `runtime_data/`. For scheduled weekly runs on Windows Task Scheduler, see `docs/WEEKLY_OPERATIONAL_GUIDE.md` (`IgnoreNew`, `PT20M` / `900s` timeout, least privilege, and zero credentials in CLI arguments).
 
 ```python
 from pathlib import Path
@@ -153,12 +163,20 @@ pm = SafePathManager(
 # reconcile_updated_zotero_inventory(...)
 ```
 
+CLI weekly dry-run or scheduled entry point:
+```bash
+python -m academic_pipeline.weekly_runner --config-path config/weekly_schedule.example.json
+# Optional read-only sync pre-step (offline unless --allow-live-network is explicitly passed):
+# python -m academic_pipeline.weekly_runner --config-path config/weekly_schedule.example.json --drive-source-dir "<SYNC_SOURCE_DIR>"
+```
+
 ---
 
 ## 11. Current Limitations & Non-Goals
 
 - **No Automated Full-Text Verification:** Cannot read copyrighted publisher PDFs or independently verify qualitative scholarly claims.
-- **No Automatic Zotero Writing:** Does not write to Zotero SQLite or execute automatic RIS re-imports / merges.
-- **No LLM / Mistral Integration:** Zero LLM SDKs or runtime LLM API calls are implemented or bundled (`google-genai`, `mistralai`, etc. are not installed).
+- **No Automatic Library Promotion or Zotero Writing:** Candidates from weekly runs are queued strictly for manual academic approval and are never auto-promoted into the active library or written to Zotero SQLite.
+- **No LLM / Mistral API Integration:** Zero LLM SDKs or runtime LLM API calls are implemented or bundled (`google-genai`, `mistralai`, etc. are not installed); external discovery files are treated as untrusted candidate metadata.
+- **Isolated Sync Source Only:** `drive_bridge.py` ingests validated candidate files strictly from the single configured discovery inbox directory; secondary report/archive folders remain uningested unless separate validated schemas are introduced.
+- **Offline CI vs. Unattended Runtime Scope:** Unit tests, privacy gates, and GitHub Actions CI run strictly offline against synthetic fixtures (`_BlockedSocket`); unattended scheduled runs require local desktop session availability, active local sync mounting, and explicit live-budget authorization.
 - **No Production Server Deployment:** Designed strictly as a local/CI CLI and Python research toolkit, not a multi-tenant web service.
-- **CI Runner Execution Status:** `.github/workflows/ci.yml` is validated offline locally; GitHub-hosted runs on `ubuntu-latest`/`windows-latest` will execute once connected to a remote repository and immutable action commit SHAs are pinned.

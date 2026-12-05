@@ -11,6 +11,7 @@ Nitel, karşılaştırmalı ve argüman odaklı akademik literatür taramaları 
 - `academic_pipeline/zotero_ris.py`, `deduplication.py`, `consolidation.py`, `zotero_reconciliation.py`, `zotero_final_reconciliation.py`: Anti-transitif muhafazakâr çift kayıt tespiti, sürüm çatışması ayrımı ve Zotero RIS envanter uzlaştırması.
 - `academic_pipeline/reading_calibration.py`, `reading_management.py`, `excel_workbooks.py`, `notebooklm_prep.py`: Yapılandırılabilir öncelik puanlaması, formül-güvenli çok dilli `.xlsx` çalışma kitapları, kullanıcı okuma notu koruyucu takipçi ve epistemik-etiketli NotebookLM istem şablonları.
 - `academic_pipeline/phase_a9_4_finalization.py`, `phase_a9_4_outputs.py`: Çoklu sağlayıcı onaylı muhafazakâr eksik alan zenginleştirmesi (`Volume`, `Issue`, `Pages`) ve geri alınabilir sürüm manifestosu.
+- `academic_pipeline/weekly_runner.py`, `drive_bridge.py`: Haftalık kontrollü akademik keşif yürütücüsü, salt-okunur yerel senkronizasyon köprüsü (`--drive-source-dir`), kalıcı ISO-haftalık istek bütçesi defteri (`25/25/15/15`, toplam `80`, `\$0.00`), SHA-256 dosya tekilleştirme, tek-örnek çalışma kilidi ve zaman damgalı inceleme kuyruğu çıktıları.
 
 ## 3. Kurulum ve İzole Ortam
 - Önerilen kurulum yalnızca bağımsız bir sanal ortam (`.venv`) içinde yapılır:
@@ -20,10 +21,12 @@ Nitel, karşılaştırmalı ve argüman odaklı akademik literatür taramaları 
   ```
 - Çekirdek kütüphane yalnızca standart Python kütüphanesi ile sabitlenmiş `openpyxl==3.1.5` ve `et-xmlfile==2.0.0` paketlerini kullanır.
 
-## 4. Yapılandırma ve Gizlilik
-- Örnek ayar şablonları: `config/pipeline.example.json`, `config/research_profile.example.json` ve `.env.example`.
+## 4. Yapılandırma, Harici Aday Alımı ve Gizlilik
+- Örnek ayar şablonları: `config/pipeline.example.json`, `config/research_profile.example.json`, `config/weekly_schedule.example.json`, `config/mistral_inbox_schema.example.json` ve `.env.example`.
 - Varsayılan ayarlarda **`allow_live_network: false`**, tüm API sağlayıcıları kapalı (`enabled: false`) ve `llm_provider: null` durumundadır.
 - Kişisel Zotero `.ris` çıktıları, okuma takip çalışma kitapları, çalışma verileri ve `.env` dosyası yalnızca Git dışında bırakılmış `runtime_data/` dizini içinde tutulur.
+- **Harici Aday Dosyaları ve Google Drive Desktop Köprüsü:** `drive_bridge.py` yalnızca yapılandırılmış tek bir senkronize keşif klasöründen (`--drive-source-dir <SYNC_SOURCE_DIR>`) şema-uyumlu `.json`, `.jsonl` ve `.csv` dosyalarını salt-okunur kopyalar; orijinal Drive dosyalarını silmez veya değiştirmez. Bağlantı testlerini (`_connection_test*`, `production_data: false`), `.md`/geçici dosyaları, eksik indirmeleri ve sentetik test verilerini dışlar; SHA-256 özetiyle çift alımı önler. Diğer arşiv/rapor klasörlerinden otomatik veri enjeksiyonu **yapılmaz**.
+- **Haftalık Zamanlama ve Manuel Onay:** Windows Task Scheduler için ayrıcalıksız (`LeastPrivilege`), çakışma korumalı (`IgnoreNew`), `20` dakika zaman sınırlı ve komut satırı argümanlarında kimlik bilgisi içermeyen şablon [WEEKLY_OPERATIONAL_GUIDE.md](WEEKLY_OPERATIONAL_GUIDE.md) içinde belgelenmiştir. Gelen tüm adaylar `unverified_candidate` ve `Pending` statüsünde kalır; araştırmacı onayı olmadan aktif kütüphaneye, Zotero'ya veya NotebookLM'ye aktarılmaz.
 
 ## 5. Çevrimdışı Doğrulama ve Testler
 - Tüm testleri ağ soketleri kapalıyken çalıştırmak için:
@@ -40,4 +43,5 @@ Nitel, karşılaştırmalı ve argüman odaklı akademik literatür taramaları 
 
 ## 7. Sınırlılıklar
 - Tam metin akademik iddia doğrulaması ve atıf onayı otomatikleştirilmez; sistem çıktısı tek başına atıf yeterliliği vermez.
-- Üretim sunucu dağıtımı, otomatik Zotero veritabanı yazımı veya harici LLM entegrasyonu mevcut değildir.
+- Üretim sunucu dağıtımı, otomatik Zotero veritabanı yazımı veya harici LLM/Mistral API çağrısı mevcut değildir.
+- Yalnızca tekil keşif gelen kutusu salt-okunur alınır; diğer altı rapor/arşiv klasöründen otomatik veri enjeksiyonu yapılmaz ve test edilmiş çevrimdışı/pilot sonuçlar uzun süreli katılımsız üretim performansının yerine geçmez.

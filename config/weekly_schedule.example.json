@@ -1,0 +1,44 @@
+{
+  "schedule_policy": {
+    "task_name": "Academic Research Pipeline \u2014 Weekly",
+    "cadence": "weekly",
+    "day_of_week": "Friday",
+    "time_local": "14:00",
+    "timezone": "Europe/Istanbul",
+    "registered": false,
+    "enabled": false,
+    "multiple_instances_policy": "IgnoreNew"
+  },
+  "execution_controls": {
+    "allow_live_network_default": false,
+    "timeout_seconds": 900,
+    "lock_stale_seconds": 7200,
+    "auto_promote_candidates": false,
+    "auto_approve_citations": false,
+    "llm_api_calls_enabled": false
+  },
+  "weekly_request_budgets": {
+    "global_max_requests": 80,
+    "max_estimated_cost_usd": 0.0,
+    "stop_on_http_statuses": [
+      401,
+      402,
+      403,
+      429
+    ],
+    "per_provider": {
+      "crossref": 25,
+      "openalex": 25,
+      "openaire": 15,
+      "doaj": 15
+    }
+  },
+  "paths_relative_to_repo_root": {
+    "inbox_dir": "runtime_data/inbox/mistral_discovery",
+    "registry_path": "runtime_data/active_library_registry.json",
+    "exports_dir": "runtime_data/exports/weekly",
+    "state_dir": "runtime_data/weekly_state",
+    "logs_dir": "runtime_data/logs",
+    "sync_source_dir_placeholder": "<SYNC_SOURCE_DIR>"
+  }
+}

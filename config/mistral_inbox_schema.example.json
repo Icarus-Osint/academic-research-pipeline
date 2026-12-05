@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0",
+  "description": "Structured inbox schema for candidate academic references exported from external research discovery or manual curation workflows. Every ingested candidate is enforced as unverified_candidate until verified via official academic APIs and manual approval.",
+  "supported_formats": [
+    ".json",
+    ".jsonl",
+    ".csv"
+  ],
+  "required_fields": [
+    "Title",
+    "Discovery_Source"
+  ],
+  "fields": [
+    {
+      "name": "Title",
+      "required": true,
+      "description": "Full publication title as reported by discovery output."
+    },
+    {
+      "name": "Authors",
+      "required": false,
+      "description": "Author list (semicolon-separated preferred)."
+    },
+    {
+      "name": "Publication_Date",
+      "required": false,
+      "description": "Year or ISO date string (e.g., 2025 or 2025-03-14)."
+    },
+    {
+      "name": "Publication_Type",
+      "required": false,
+      "description": "Journal Article, Book, Book Chapter, Working Paper, PhD Thesis, or Think Tank Report."
+    },
+    {
+      "name": "Journal_or_Publisher",
+      "required": false,
+      "description": "Journal name, book publisher, or institutional repository."
+    },
+    {
+      "name": "DOI",
+      "required": false,
+      "description": "Digital Object Identifier if present (normalized automatically)."
+    },
+    {
+      "name": "ISBN_or_Handle",
+      "required": false,
+      "description": "ISBN-10/13, repository Handle, or persistent URN when DOI is absent."
+    },
+    {
+      "name": "Direct_Source_URL",
+      "required": false,
+      "description": "Landing page or PDF URL reported by discovery output."
+    },
+    {
+      "name": "Abstract_or_Summary",
+      "required": false,
+      "description": "Abstract or unverified summary text."
+    },
+    {
+      "name": "Discovery_Source",
+      "required": true,
+      "description": "Origin label such as External_Discovery_Weekly."
+    },
+    {
+      "name": "Discovery_Date",
+      "required": false,
+      "description": "ISO date when candidate was discovered."
+    },
+    {
+      "name": "Preliminary_Thesis_Relevance",
+      "required": false,
+      "description": "Brief note explaining why the candidate may relate to the thesis."
+    },
+    {
+      "name": "Verification_Status",
+      "required": false,
+      "description": "Always normalized to unverified_candidate at ingest regardless of incoming text."
+    }
+  ],
+  "example_candidates": [
+    {
+      "Title": "Synthetic Example: Comparative Institutional Policy After Regional Shocks",
+      "Authors": "A. Researcher; B. Scholar",
+      "Publication_Date": "2025",
+      "Publication_Type": "Journal Article",
+      "Journal_or_Publisher": "Journal of Synthetic Comparative Studies",
+      "DOI": "10.5555/example-policy-2025",
+      "ISBN_or_Handle": "",
+      "Direct_Source_URL": "https://example.org/policy-study-2025",
+      "Abstract_or_Summary": "Synthetic example candidate for weekly Mistral inbox validation.",
+      "Discovery_Source": "External_Discovery_Weekly",
+      "Discovery_Date": "2026-11-29",
+      "Preliminary_Thesis_Relevance": "Potential Comparative institutional policy framework relevance.",
+      "Verification_Status": "unverified_candidate"
+    }
+  ]
+}

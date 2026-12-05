@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from academic_pipeline.http_client import HttpPolicy
+from academic_pipeline.weekly_runner import WeeklyBudgetPolicy
 from live_acceptance.stdlib_https_transport import StdlibHttpsTransport
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -59,6 +60,7 @@ class PublicationPrivacyTests(unittest.TestCase):
 
     def test_network_access_is_disabled_by_default(self) -> None:
         self.assertFalse(HttpPolicy().allow_live_network)
+        self.assertFalse(WeeklyBudgetPolicy().allow_live_network)
         self.assertFalse(StdlibHttpsTransport().allow_live_network)
 
 
