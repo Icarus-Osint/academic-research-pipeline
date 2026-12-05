@@ -8,10 +8,12 @@ import io
 import json
 import os
 import socket
+import stat
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from academic_pipeline.atomic_io import AtomicWriteError, atomic_write_bytes
 from academic_pipeline.citation_readiness import evaluate_citation_readiness
@@ -32,7 +34,7 @@ from academic_pipeline.evidence import (
     assess_evidence,
 )
 from academic_pipeline.migration_v1_to_v2 import migrate_v1_to_v2
-from academic_pipeline.paths import ReadOnlyViolationError, SafePathManager
+from academic_pipeline.paths import PathSecurityError, ReadOnlyViolationError, SafePathManager
 from academic_pipeline.schema_v2 import (
     HISTORICAL_V1_COLUMNS,
     SCHEMA_VERSION_V2,
@@ -325,6 +327,64 @@ class PhaseA3SchemaAndMigrationTests(unittest.TestCase):
                 atomic_write_bytes(pm, protected, b"new")
             self.assertEqual(target.read_bytes(), b"existing")
             self.assertEqual(protected.read_bytes(), b"unchanged")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX directory descriptors required")
+    def test_atomic_io_rejects_parent_identity_mismatch_and_cleans_by_descriptor(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            pm = SafePathManager(allowed_write_roots=[root])
+            target = root / "ancestor" / "nested" / "report.txt"
+            real_samestat = os.path.samestat
+
+            def compare_identity(left: os.stat_result, right: os.stat_result) -> bool:
+                if stat.S_ISDIR(left.st_mode) and stat.S_ISDIR(right.st_mode):
+                    return False
+                return real_samestat(left, right)
+
+            with (
+                patch("academic_pipeline.atomic_io.os.path.samestat", side_effect=compare_identity),
+                patch("academic_pipeline.atomic_io.os.link") as publish,
+                patch("academic_pipeline.atomic_io.os.unlink", wraps=os.unlink) as cleanup,
+            ):
+                with self.assertRaisesRegex(PathSecurityError, "Output parent changed"):
+                    atomic_write_bytes(pm, target, b"pending")
+                publish.assert_not_called()
+                cleanup.assert_called_once()
+                entry, = cleanup.call_args.args
+                self.assertEqual(entry, Path(entry).name)
+                self.assertTrue(entry.endswith(".staging"))
+                self.assertIsInstance(cleanup.call_args.kwargs["dir_fd"], int)
+                self.assertEqual(list(target.parent.iterdir()), [])
+
+    def test_atomic_io_rejects_unverified_staging_entry_and_leaves_it_untouched(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            pm = SafePathManager(allowed_write_roots=[root])
+            target = root / "report.txt"
+            control = root / "control.txt"
+            control.write_bytes(b"control")
+            unknown_identity = control.stat()
+            real_stat = os.stat
+
+            def read_entry_metadata(entry, *args, **kwargs):
+                if os.fspath(entry).endswith(".staging") and kwargs.get("follow_symlinks") is False:
+                    return unknown_identity
+                return real_stat(entry, *args, **kwargs)
+
+            with (
+                patch("academic_pipeline.atomic_io.os.stat", side_effect=read_entry_metadata),
+                patch("academic_pipeline.atomic_io.os.link") as publish,
+                patch("academic_pipeline.atomic_io.os.unlink", wraps=os.unlink) as cleanup,
+            ):
+                with self.assertRaisesRegex(AtomicWriteError, "Staging entry changed"):
+                    atomic_write_bytes(pm, target, b"pending")
+                publish.assert_not_called()
+                cleanup.assert_not_called()
+
+            self.assertFalse(target.exists())
+            self.assertEqual(control.read_bytes(), b"control")
+            staging, = root.glob("*.staging")
+            self.assertEqual(staging.read_bytes(), b"pending")
 
     def test_configuration_consistency_and_zotero_privacy_protection(self) -> None:
         cfg = load_config(
