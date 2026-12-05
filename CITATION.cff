@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+title: "Academic Research Pipeline"
+message: "If you use this software in your literature curation or bibliographic workflow, please cite it using the metadata from this file."
+type: software
+authors:
+  - given-names: "Erdem"
+    family-names: "Dönmezkuş"
+    alias: "Icarus-Osint"
+repository-code: "https://github.com/Icarus-Osint/academic-research-pipeline"
+url: "https://github.com/Icarus-Osint/academic-research-pipeline"
+abstract: >-
+  An offline-first, evidence-aware Python research toolkit for qualitative and
+  comparative academic literature curation, bibliographic verification across
+  Crossref/OpenAlex/OpenAIRE/DOAJ, anti-transitive deduplication, non-destructive
+  Zotero RIS reconciliation, and formula-safe Excel reporting.
+keywords:
+  - academic-research
+  - bibliometrics
+  - zotero
+  - crossref
+  - openalex
+  - openaire
+  - doaj
+  - python
+  - offline-first
+  - reproducible-research
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-05"

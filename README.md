@@ -23,6 +23,7 @@ An offline-first, evidence-aware Python research automation toolkit for qualitat
 10. [Installation, Configuration & Synthetic Usage](#10-installation-configuration--synthetic-usage)
 11. [Current Limitations & Non-Goals](#11-current-limitations--non-goals)
 12. [License, Third-Party Rights & Responsible Use](#12-license-third-party-rights--responsible-use)
+13. [Author, Maintainer & Citation](#13-author-maintainer--citation)
 
 ---
 
@@ -228,3 +229,12 @@ python -m academic_pipeline.weekly_runner --config-path config/weekly_schedule.e
 - **Third-Party Content Exclusion:** The MIT License grants **no** rights to copyrighted academic publications, publisher PDFs, external bibliographic databases or API terms (`Crossref`, `OpenAlex`, `OpenAIRE`, `DOAJ`), institutional/Zotero trademarks, or private/unpublished thesis materials (all excluded from this repository).
 - **Responsible Use:** Comply with open scholarly API rate limits and terms of service, keep private research libraries excluded in `runtime_data/`, and manually verify every scholarly citation against primary full-text sources.
 - **AI-Assisted Development Disclosure:** Portions of module scaffolding, test suites, refactoring phases, and documentation were developed iteratively with AI coding-assistant support under human research specification, privacy auditing, and offline verification.
+
+---
+
+## 13. Author, Maintainer & Citation
+
+- **Author & Maintainer:** **Erdem Dönmezkuş (ICARUS)** — project initiator and maintainer responsible for the qualitative research workflow design, epistemic guardrails, bibliographic verification rules, and ongoing repository stewardship.
+- **GitHub:** [https://github.com/Icarus-Osint](https://github.com/Icarus-Osint)
+- **LinkedIn:** [https://www.linkedin.com/in/erdem-donmezkus3423a/](https://www.linkedin.com/in/erdem-donmezkus3423a/)
+- **Citation:** Structured citation metadata is provided in [`CITATION.cff`](CITATION.cff) (CFF `1.2.0`), accessible via GitHub's **"Cite this repository"** widget. When referencing this toolkit in scholarly work, please cite the software (`v1.0.0`) rather than automated candidate metadata, and note that primary full-text verification remains manual.
